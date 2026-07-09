@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no">
+<title>野球盤スコアボード</title>
+<style>
+  :root{
+    --board-bg:#0b100e;
+    --panel-bg:#111c17;
+    --panel-bg-2:#0e1613;
+    --line:#24352d;
+    --line-soft:#1a2620;
+    --amber:#ffb400;
+    --amber-dim:#3a2c10;
+    --amber-glow: 0 0 6px rgba(255,180,0,.9), 0 0 18px rgba(255,180,0,.45);
+    --away:#ff5a4e;
+    --away-dim:#3a1c17;
+    --home:#3ddc97;
+    --home-dim:#123326;
+    --cream:#f4efe2;
+    --cream-dim:#8b9591;
+    --radius:10px;
+  }
+  *{box-sizing:border-box;}
+  html,body{
+    margin:0;padding:0;
+    background:
+      radial-gradient(circle at 50% -10%, #16211c 0%, var(--board-bg) 55%);
+    color:var(--cream);
+    font-family:-apple-system,BlinkMacSystemFont,'Hiragino Sans','Hiragino Kaku Gothic ProN','Yu Gothic',sans-serif;
+    min-height:100vh;
+    -webkit-tap-highlight-color:transparent;
+    user-select:none;
+  }
+  .num{font-family:ui-monospace,'SF Mono',Menlo,Consolas,'Courier New',monospace;}
+  button{font-family:inherit;-webkit-tap-highlight-color:transparent;}
+  ::selection{background:var(--amber);color:#000;}
+
+  .wrap{
+    max-width:920px;
+    margin:0 auto;
+    padding:14px 14px 40px;
+  }
+
+  /* ---------- header ---------- */
+  header{
+    display:flex;
+    align-items:baseline;
+    justify-content:space-between;
+    padding:6px 4px 14px;
+    border-bottom:1px solid var(--line);
+    margin-bottom:14px;
+  }
+  header h1{
+    font-size:19px;
+    font-weight:700;
+    letter-spacing:.06em;
+    margin:0;
+    display:flex;
+    align-items:center;
+    gap:8px;
+  }
+  header h1::before{
+    content:"";
+    width:9px;height:9px;border-radius:50%;
+    background:var(--amber);
+    box-shadow:var(--amber-glow);
+    display:inline-block;
+    animation:pulse 2.4s ease-in-out infinite;
+  }
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+  .subtitle{font-size:10.5px;color:var(--cream-dim);letter-spacing:.14em;margin-top:3px;}
+  .icon-btn{
+    background:transparent;border:1px solid var(--line);color:var(--cream-dim);
+    border-radius:8px;padding:7px 11px;font-size:11.5px;cursor:pointer;
+    transition:.15s;
+  }
+  .icon-btn:hover{border-color:var(--amber);color:var(--amber);}
+
+  /* ---------- scoreboard table ---------- */
+  .board{
+    background:var(--panel-bg);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    overflow-x:auto;
+    margin-bottom:14px;
+  }
+  table{border-collapse:collapse;width:100%;min-width:520px;}
+  th,td{
+    text-align:center;
+    padding:8px 3px;
+    font-size:13px;
+    border-bottom:1px solid var(--line-soft);
+    border-right:1px solid var(--line-soft);
+  }
+  th{
+    color:var(--cream-dim);
+    font-weight:500;
+    font-size:11px;
+    letter-spacing:.05em;
+  }
+  td.team-name{
+    text-align:left;
+    padding-left:12px;
+    font-weight:700;
+    white-space:nowrap;
+    min-width:96px;
+  }
+  input.team-input{
+    background:transparent;border:none;color:inherit;font-weight:700;
+    font-family:inherit;font-size:13px;width:80px;padding:2px;border-radius:4px;
+  }
+  input.team-input:focus{outline:1px solid var(--amber);}
+  tr.away td.team-name{color:var(--away);}
+  tr.home td.team-name{color:var(--home);}
+  td.score-cell{
+    font-family:ui-monospace,'SF Mono',Menlo,Consolas,'Courier New',monospace;
+    font-size:15px;
+    color:var(--cream-dim);
+  }
+  td.score-cell.played{color:var(--cream);}
+  td.score-cell.current{
+    background:rgba(255,180,0,.10);
+    color:var(--amber);
+    box-shadow:inset 0 0 0 1px rgba(255,180,0,.35);
+    font-weight:700;
+  }
+  td.r-cell{
+    font-family:ui-monospace,'SF Mono',Menlo,Consolas,'Courier New',monospace;
+    font-size:19px;
+    font-weight:700;
+    color:var(--amber);
+    border-right:none;
+    min-width:44px;
+  }
+  tbody tr:last-child td{border-bottom:none;}
+
+  /* ---------- situation panel ---------- */
+  .panel{
+    background:var(--panel-bg);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    padding:16px;
+    margin-bottom:14px;
+  }
+  .inning-status{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:10px;
+    margin-bottom:16px;
+  }
+  .inning-num{
+    font-family:ui-monospace,'SF Mono',Menlo,Consolas,'Courier New',monospace;
+    font-size:34px;
+    font-weight:900;
+    color:var(--amber);
+    text-shadow:0 0 12px rgba(255,180,0,.35);
+    line-height:1;
+  }
+  .half-badge{
+    font-size:13px;
+    font-weight:700;
+    padding:5px 12px;
+    border-radius:20px;
+    letter-spacing:.1em;
+  }
+  .half-badge.top{background:var(--away-dim);color:var(--away);}
+  .half-badge.bottom{background:var(--home-dim);color:var(--home);}
+  .batting-line{
+    text-align:center;
+    font-size:12px;
+    color:var(--cream-dim);
+    margin-top:-10px;
+    margin-bottom:16px;
+    letter-spacing:.04em;
+  }
+  .batting-line b{color:var(--amber);font-weight:700;}
+
+  .count-grid{
+    display:grid;
+    grid-template-columns:1fr 1fr 1fr;
+    gap:10px;
+    margin-bottom:6px;
+  }
+  .count-block{
+    background:var(--panel-bg-2);
+    border:1px solid var(--line-soft);
+    border-radius:8px;
+    padding:12px 8px 10px;
+    text-align:center;
+  }
+  .count-label{
+    font-size:11px;
+    letter-spacing:.12em;
+    color:var(--cream-dim);
+    margin-bottom:9px;
+    font-weight:700;
+  }
+  .bulbs{
+    display:flex;
+    justify-content:center;
+    gap:7px;
+    margin-bottom:11px;
+    min-height:16px;
+  }
+  .bulb{
+    width:15px;height:15px;border-radius:50%;
+    background:var(--amber-dim);
+    border:1px solid #4a3a16;
+    transition:.15s;
+  }
+  .bulb.lit{
+    background:radial-gradient(circle at 35% 30%, #ffe08a, var(--amber) 60%);
+    border-color:var(--amber);
+    box-shadow:var(--amber-glow);
+    animation:flicker .35s ease;
+  }
+  .count-block.out .bulb.lit{
+    background:radial-gradient(circle at 35% 30%, #ff9d94, var(--away) 60%);
+    border-color:var(--away);
+    box-shadow:0 0 6px rgba(255,90,78,.9), 0 0 18px rgba(255,90,78,.4);
+  }
+  @keyframes flicker{
+    0%{opacity:.3;} 40%{opacity:1;} 55%{opacity:.5;} 100%{opacity:1;}
+  }
+  .count-val{
+    font-family:ui-monospace,'SF Mono',Menlo,Consolas,'Courier New',monospace;
+    font-size:22px;
+    font-weight:700;
+    color:var(--cream);
+    margin-bottom:8px;
+  }
+  .pm-row{display:flex;gap:6px;justify-content:center;}
+  .pm-btn{
+    width:38px;height:34px;
+    border-radius:6px;
+    border:1px solid var(--line);
+    background:var(--panel-bg);
+    color:var(--cream);
+    font-size:16px;
+    cursor:pointer;
+    transition:.15s;
+  }
+  .pm-btn.plus{color:var(--amber);border-color:#3a2c10;}
+  .pm-btn.plus:active{background:var(--amber-dim);}
+  .pm-btn.minus:active{background:#1c2a24;}
+
+  /* ---------- bases diamond ---------- */
+  .diamond-wrap{
+    display:flex;
+    justify-content:center;
+    padding:6px 0 4px;
+  }
+  .diamond{
+    position:relative;
+    width:150px;height:150px;
+  }
+  .base{
+    position:absolute;
+    width:34px;height:34px;
+    background:var(--panel-bg-2);
+    border:2px solid var(--line);
+    transform:rotate(45deg);
+    cursor:pointer;
+    transition:.15s;
+  }
+  .base:hover{border-color:var(--amber);}
+  .base.on{
+    background:var(--amber);
+    border-color:var(--amber);
+    box-shadow:var(--amber-glow);
+  }
+  .base.b1{right:0;bottom:38px;}
+  .base.b2{left:58px;top:0;}
+  .base.b3{left:0;bottom:38px;}
+  .home-plate{
+    position:absolute;
+    left:50%;bottom:0;
+    transform:translateX(-50%);
+    width:22px;height:22px;
+    border:2px solid var(--cream-dim);
+    background:var(--panel-bg-2);
+    clip-path:polygon(50% 0%, 100% 35%, 100% 100%, 0 100%, 0 35%);
+  }
+  .base-label{
+    position:absolute;
+    font-size:9.5px;
+    color:var(--cream-dim);
+    font-weight:700;
+  }
+  .lbl1{right:-6px;bottom:14px;}
+  .lbl2{left:63px;top:-14px;}
+  .lbl3{left:-6px;bottom:14px;}
+
+  /* ---------- controls ---------- */
+  .controls{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:10px;
+    margin-top:16px;
+  }
+  .big-btn{
+    padding:14px 10px;
+    border-radius:9px;
+    border:1px solid var(--line);
+    background:var(--panel-bg-2);
+    color:var(--cream);
+    font-size:13.5px;
+    font-weight:700;
+    letter-spacing:.03em;
+    cursor:pointer;
+    transition:.15s;
+  }
+  .big-btn:active{transform:scale(.97);}
+  .big-btn.run{
+    grid-column:1 / -1;
+    background:linear-gradient(180deg, #1b2a22, var(--panel-bg-2));
+    border-color:#2c4a3a;
+    color:var(--amber);
+    font-size:15px;
+    padding:16px;
+  }
+  .big-btn.run .team-tag{
+    display:block;font-size:11px;color:var(--cream-dim);font-weight:500;margin-top:2px;
+  }
+  .big-btn.change{border-color:#3a3320;color:var(--amber);}
+  .big-btn.undo{color:var(--cream-dim);}
+  .big-btn.reset{color:var(--away);border-color:#3a1c17;}
+
+  footer{
+    text-align:center;
+    color:var(--cream-dim);
+    font-size:10.5px;
+    letter-spacing:.06em;
+    margin-top:22px;
+    line-height:1.7;
+  }
+
+  @media (max-width:420px){
+    .inning-num{font-size:28px;}
+    .diamond{width:130px;height:130px;}
+    .base.b1{bottom:33px;} .base.b3{bottom:33px;} .base.b2{left:48px;}
+    .lbl2{left:53px;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div>
+      <h1>野球盤スコアボード</h1>
+      <div class="subtitle">EPOCH 野球盤 対応 &nbsp;/&nbsp; ストライク・ボール・アウト・走塁・得点管理</div>
+    </div>
+    <button class="icon-btn" id="fullResetBtn">試合リセット</button>
+  </header>
+
+  <div class="board">
+    <table>
+      <thead>
+        <tr>
+          <th style="text-align:left;padding-left:12px;">チーム</th>
+          <th id="inningHeaders"></th>
+        </tr>
+      </thead>
+      <tbody id="scoreBody"></tbody>
+    </table>
+  </div>
+
+  <div class="panel">
+    <div class="inning-status">
+      <span id="halfBadge" class="half-badge top">表</span>
+      <span class="inning-num num"><span id="inningNum">1</span> 回</span>
+    </div>
+    <div class="batting-line">攻撃中: <b id="battingTeam">先攻</b></div>
+
+    <div class="count-grid">
+      <div class="count-block">
+        <div class="count-label">BALL</div>
+        <div class="bulbs" id="ballBulbs"></div>
+        <div class="count-val num" id="ballVal">0</div>
+        <div class="pm-row">
+          <button class="pm-btn minus" data-act="ball-minus">−</button>
+          <button class="pm-btn plus" data-act="ball-plus">＋</button>
+        </div>
+      </div>
+      <div class="count-block">
+        <div class="count-label">STRIKE</div>
+        <div class="bulbs" id="strikeBulbs"></div>
+        <div class="count-val num" id="strikeVal">0</div>
+        <div class="pm-row">
+          <button class="pm-btn minus" data-act="strike-minus">−</button>
+          <button class="pm-btn plus" data-act="strike-plus">＋</button>
+        </div>
+      </div>
+      <div class="count-block out">
+        <div class="count-label">OUT</div>
+        <div class="bulbs" id="outBulbs"></div>
+        <div class="count-val num" id="outVal">0</div>
+        <div class="pm-row">
+          <button class="pm-btn minus" data-act="out-minus">−</button>
+          <button class="pm-btn plus" data-act="out-plus">＋</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="diamond-wrap">
+      <div class="diamond">
+        <div class="home-plate"></div>
+        <div class="base b1" id="base1" data-act="base-1"></div>
+        <div class="base b2" id="base2" data-act="base-2"></div>
+        <div class="base b3" id="base3" data-act="base-3"></div>
+        <div class="base-label lbl1">1塁</div>
+        <div class="base-label lbl2">2塁</div>
+        <div class="base-label lbl3">3塁</div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <button class="big-btn run" data-act="run-plus">
+        得点 ＋1
+        <span class="team-tag" id="runTeamTag">先攻の得点を加算</span>
+      </button>
+      <button class="big-btn" data-act="run-minus">得点 −1（訂正）</button>
+      <button class="big-btn change" data-act="change-sides">攻守交代（手動）</button>
+      <button class="big-btn undo" data-act="undo">ひとつ戻す</button>
+    </div>
+  </div>
+
+  <footer>
+    データはこの端末のブラウザに自動保存されます（オフラインで動作）。<br>
+    3ストライクで自動アウト／4ボールで自動四球／3アウトで自動チェンジ。走者は塁をタップして手動で調整できます。
+  </footer>
+
+</div>
+
+<script>
+(function(){
+  "use strict";
+  const STORAGE_KEY = "yakyuban_scoreboard_state_v1";
+  const MIN_INNINGS = 9;
+  const MAX_HISTORY = 60;
+
+  function defaultState(){
+    return {
+      teams:{ away:"先攻", home:"後攻" },
+      scores:{ away:Array(MIN_INNINGS).fill(0), home:Array(MIN_INNINGS).fill(0) },
+      played:{ away:Array(MIN_INNINGS).fill(false), home:Array(MIN_INNINGS).fill(false) },
+      inning:1,
+      half:"top", // "top" = 表 = away batting, "bottom" = 裏 = home batting
+      balls:0, strikes:0, outs:0,
+      bases:{1:false,2:false,3:false}
+    };
+  }
+
+  let state = load() || defaultState();
+  let history = [];
+
+  function load(){
+    try{
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if(!raw) return null;
+      const parsed = JSON.parse(raw);
+      if(!parsed || !parsed.scores) return null;
+      return parsed;
+    }catch(e){ return null; }
+  }
+
+  function save(){
+    try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+    catch(e){ /* storage unavailable, ignore */ }
+  }
+
+  function snapshot(){
+    history.push(JSON.stringify(state));
+    if(history.length > MAX_HISTORY) history.shift();
+  }
+
+  function undo(){
+    if(history.length === 0) return;
+    state = JSON.parse(history.pop());
+    render(); save();
+  }
+
+  function ensureInningColumns(){
+    while(state.scores.away.length < state.inning){
+      state.scores.away.push(0);
+      state.scores.home.push(0);
+      state.played.away.push(false);
+      state.played.home.push(false);
+    }
+  }
+
+  function currentTeamKey(){ return state.half === "top" ? "away" : "home"; }
+
+  function resetCount(){ state.balls = 0; state.strikes = 0; }
+
+  function commitOut(){
+    state.outs++;
+    resetCount();
+    if(state.outs >= 3) changeSides();
+  }
+
+  function walk(){
+    if(state.bases[1]){
+      if(state.bases[2]){
+        if(state.bases[3]){ addRun(); }
+        state.bases[3] = true;
+      }
+      state.bases[2] = true;
+    }
+    state.bases[1] = true;
+    resetCount();
+  }
+
+  function addRun(){
+    ensureInningColumns();
+    const key = currentTeamKey();
+    state.scores[key][state.inning-1]++;
+    state.played[key][state.inning-1] = true;
+  }
+
+  function subRun(){
+    ensureInningColumns();
+    const key = currentTeamKey();
+    const idx = state.inning-1;
+    if(state.scores[key][idx] > 0) state.scores[key][idx]--;
+  }
+
+  function changeSides(){
+    if(state.half === "top"){
+      state.half = "bottom";
+    }else{
+      state.half = "top";
+      state.inning++;
+      ensureInningColumns();
+    }
+    state.outs = 0;
+    state.bases = {1:false,2:false,3:false};
+    resetCount();
+  }
+
+  function fullReset(){
+    if(!confirm("試合の記録をすべてリセットします。よろしいですか？")) return;
+    const teams = state.teams;
+    state = defaultState();
+    state.teams = teams;
+    history = [];
+    render(); save();
+  }
+
+  // ---------- actions ----------
+  const actions = {
+    "ball-plus": ()=>{ snapshot(); state.balls++; if(state.balls>=4) walk(); },
+    "ball-minus": ()=>{ snapshot(); state.balls = Math.max(0, state.balls-1); },
+    "strike-plus": ()=>{ snapshot(); state.strikes++; if(state.strikes>=3) commitOut(); },
+    "strike-minus": ()=>{ snapshot(); state.strikes = Math.max(0, state.strikes-1); },
+    "out-plus": ()=>{ snapshot(); commitOut(); },
+    "out-minus": ()=>{ snapshot(); state.outs = Math.max(0, state.outs-1); },
+    "run-plus": ()=>{ snapshot(); addRun(); },
+    "run-minus": ()=>{ snapshot(); subRun(); },
+    "change-sides": ()=>{ snapshot(); changeSides(); },
+    "undo": ()=>{ undo(); return; },
+    "base-1": ()=>{ snapshot(); state.bases[1] = !state.bases[1]; },
+    "base-2": ()=>{ snapshot(); state.bases[2] = !state.bases[2]; },
+    "base-3": ()=>{ snapshot(); state.bases[3] = !state.bases[3]; },
+  };
+
+  document.addEventListener("click", function(e){
+    const el = e.target.closest("[data-act]");
+    if(!el) return;
+    const act = el.dataset.act;
+    if(actions[act]){
+      actions[act]();
+      if(act !== "undo"){ render(); save(); }
+    }
+  });
+
+  // ---------- team name editing ----------
+  function bindTeamInputs(){
+    document.querySelectorAll(".team-input").forEach(input=>{
+      input.addEventListener("change", ()=>{
+        const key = input.dataset.team;
+        state.teams[key] = input.value.trim() || (key==="away" ? "先攻" : "後攻");
+        render(); save();
+      });
+    });
+  }
+
+  // ---------- render ----------
+  function renderBulbs(container, count, max, isOut){
+    container.innerHTML = "";
+    for(let i=0;i<max;i++){
+      const b = document.createElement("div");
+      b.className = "bulb" + (i < count ? " lit" : "");
+      container.appendChild(b);
+    }
+  }
+
+  function render(){
+    ensureInningColumns();
+    const numInnings = Math.max(MIN_INNINGS, state.scores.away.length);
+
+    // header
+    let headHtml = "";
+    for(let i=1;i<=numInnings;i++){ headHtml += `<th>${i}</th>`; }
+    headHtml += `<th>計</th>`;
+    document.querySelector("thead tr").innerHTML =
+      `<th style="text-align:left;padding-left:12px;">チーム</th>` + headHtml;
+
+    // body
+    const body = document.getElementById("scoreBody");
+    body.innerHTML = "";
+    ["away","home"].forEach(key=>{
+      const tr = document.createElement("tr");
+      tr.className = key;
+      const isBatting = currentTeamKey() === key;
+      let cells = `<td class="team-name"><input class="team-input" data-team="${key}" value="${state.teams[key]}"></td>`;
+      for(let i=0;i<numInnings;i++){
+        const played = state.played[key][i];
+        const isCurrent = isBatting && (i === state.inning-1);
+        const val = played || (i < state.inning-1) ? state.scores[key][i] : (i===state.inning-1 ? state.scores[key][i] : "");
+        const cls = "score-cell" + (played||i<state.inning-1 ? " played":"") + (isCurrent ? " current":"");
+        cells += `<td class="${cls}">${ i<=state.inning-1 ? state.scores[key][i] : "" }</td>`;
+      }
+      const total = state.scores[key].reduce((a,b)=>a+b,0);
+      cells += `<td class="r-cell">${total}</td>`;
+      tr.innerHTML = cells;
+      body.appendChild(tr);
+    });
+    bindTeamInputs();
+
+    // inning status
+    document.getElementById("inningNum").textContent = state.inning;
+    const halfBadge = document.getElementById("halfBadge");
+    halfBadge.textContent = state.half === "top" ? "表" : "裏";
+    halfBadge.className = "half-badge " + state.half;
+    document.getElementById("battingTeam").textContent = state.teams[currentTeamKey()];
+    document.getElementById("runTeamTag").textContent = state.teams[currentTeamKey()] + "の得点を加算";
+
+    // counts
+    document.getElementById("ballVal").textContent = state.balls;
+    document.getElementById("strikeVal").textContent = state.strikes;
+    document.getElementById("outVal").textContent = state.outs;
+    renderBulbs(document.getElementById("ballBulbs"), state.balls, 3);
+    renderBulbs(document.getElementById("strikeBulbs"), state.strikes, 2);
+    renderBulbs(document.getElementById("outBulbs"), state.outs, 2, true);
+
+    // bases
+    [1,2,3].forEach(n=>{
+      const el = document.getElementById("base"+n);
+      el.classList.toggle("on", !!state.bases[n]);
+    });
+  }
+
+  document.getElementById("fullResetBtn").addEventListener("click", fullReset);
+
+  ensureInningColumns();
+  render();
+})();
+</script>
+</body>
+</html>
